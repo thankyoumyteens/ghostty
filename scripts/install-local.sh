@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 name="Ghostty Plus.app"
 src="macos/build/ReleaseLocal/$name"
 dst="/Applications/$name"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 scripts/verify-local.sh "$src"
 if [[ -e "$dst" || -L "$dst" ]]; then
     [[ ! -L "$dst" && $(plutil -extract CFBundleIdentifier raw "$dst/Contents/Info.plist") == com.walter.ghostty ]]
@@ -37,7 +38,12 @@ trap - ERR INT TERM
 # Keep only the verified installation and the compressed rollback copy.
 if [[ -d "$stage/previous" ]]; then /usr/bin/trash "$stage/previous"; fi
 if cmp -s "$src/Contents/MacOS/ghostty" "$dst/Contents/MacOS/ghostty"; then
-    /usr/bin/trash "$src"
+    # Launch Services can follow a registered .app into the Trash, even
+    # when Finder renames it. Retire the build without a bundle extension.
+    "$lsregister" -u "$PWD/$src" || echo "Could not unregister build copy" >&2
+    mv "$src" "$stage/Ghostty Plus build"
+    /usr/bin/trash "$stage/Ghostty Plus build"
 fi
 rmdir "$stage"
+"$lsregister" -f "$dst"
 echo "$dst"
