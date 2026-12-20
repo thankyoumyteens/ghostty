@@ -2,6 +2,11 @@
 
 A file for [guiding coding agents](https://agents.md/).
 
+## Git workflow
+
+- Automatically create a local Git commit after completing each code change.
+  Include only changes related to the task. Push only when explicitly requested.
+
 ## macOS cleanup
 
 - Ghostty Plus must quit automatically when its last window closes. Preserve
