@@ -4,6 +4,7 @@
 # to avoid Nix shell interference (NIX_LDFLAGS, NIX_CFLAGS_COMPILE, etc.).
 
 def main [
+    --native  # Only build for this Mac
     --scheme: string = "Ghostty"       # Xcode scheme (Ghostty, DockTilePlugin)
     --configuration: string = "Debug"  # Build configuration (Debug, Release, ReleaseLocal)
     --action: string = "build"         # xcodebuild action (build, test, clean, etc.)
@@ -19,10 +20,13 @@ def main [
         []
     }
 
+    let arch = if $native { [$"ARCHS=(^uname -m)"] } else { [] }
+
     (^env -i
         $"HOME=($env.HOME)"
         "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
         xcodebuild
+        ...$arch
         -project $project
         -scheme $scheme
         -configuration $configuration

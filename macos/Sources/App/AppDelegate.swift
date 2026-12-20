@@ -252,8 +252,12 @@ class AppDelegate: NSObject,
         // Initial config loading
         ghosttyConfigDidChange(config: ghostty.config)
 
-        // Start our update checker.
+        #if GHOSTTY_PLUS
+        menuCheckForUpdates?.isHidden = true
+        SSHIntegration.installMenu()
+        #else
         updateController.startUpdater()
+        #endif
 
         #if DEBUG
         // PillDebugMenu.install(pillCenter: pillCenter, updateViewModel: updateViewModel)
@@ -447,6 +451,7 @@ class AppDelegate: NSObject,
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SSHStore.shared.flush()
         // We have no notifications we want to persist after death,
         // so remove them all now. In the future we may want to be
         // more selective and only remove surface-targeted notifications.
@@ -1047,7 +1052,9 @@ class AppDelegate: NSObject,
     }
 
     @IBAction func checkForUpdates(_ sender: Any?) {
+        #if !GHOSTTY_PLUS
         updateController.checkForUpdates()
+        #endif
     }
 
     @IBAction func newWindow(_ sender: Any?) {

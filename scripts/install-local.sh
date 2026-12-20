@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name="Ghostty Plus.app"
+src="macos/build/ReleaseLocal/$name"
+dst="/Applications/$name"
+scripts/verify-local.sh "$src"
+if [[ -e "$dst" || -L "$dst" ]]; then
+    [[ ! -L "$dst" && $(plutil -extract CFBundleIdentifier raw "$dst/Contents/Info.plist") == com.walter.ghostty ]]
+    if pgrep -f "^/Applications/Ghostty Plus.app/Contents/MacOS/ghostty" >/dev/null; then
+        echo "Quit Ghostty Plus before upgrading." >&2
+        exit 1
+    fi
+fi
+stage=$(mktemp -d /Applications/.ghostty-plus.XXXXXXXX)
+ditto "$src" "$stage/$name"
+scripts/verify-local.sh "$stage/$name"
+if [[ -e "$dst" ]]; then
+    backup="$HOME/Library/Application Support/com.walter.ghostty/Backups"
+    mkdir -p "$backup"
+    archive=$(mktemp -d "$backup/XXXXXXXX")
+    ditto -c -k --keepParent "$dst" "$archive/Previous.zip"
+    unzip -tq "$archive/Previous.zip"
+fi
+restore() {
+    if [[ -d "$stage/previous" ]]; then
+        if [[ -e "$dst" ]]; then mv "$dst" "$stage/failed"; fi
+        mv "$stage/previous" "$dst"
+    fi
+    exit 1
+}
+trap restore ERR INT TERM
+if [[ -e "$dst" ]]; then mv "$dst" "$stage/previous"; fi
+mv "$stage/$name" "$dst"
+scripts/verify-local.sh "$dst"
+trap - ERR INT TERM
+# Keep only the verified installation and the compressed rollback copy.
+if [[ -d "$stage/previous" ]]; then /usr/bin/trash "$stage/previous"; fi
+if cmp -s "$src/Contents/MacOS/ghostty" "$dst/Contents/MacOS/ghostty"; then
+    /usr/bin/trash "$src"
+fi
+rmdir "$stage"
+echo "$dst"

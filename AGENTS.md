@@ -2,6 +2,18 @@
 
 A file for [guiding coding agents](https://agents.md/).
 
+## macOS cleanup
+
+- Ghostty Plus must quit automatically when its last window closes. Preserve
+  `quit-after-last-window-closed = true` in the user's `config.ghostty` across
+  updates and reinstalls. Verify this behavior after each update.
+- After testing, normally quit apps you opened for testing. Leave the user's
+  existing apps and active sessions untouched.
+- After installing and verifying Ghostty Plus, keep only the user's installed
+  copy in `/Applications/Ghostty Plus.app`. Move duplicate builds, test copies,
+  and unpacked backups you created to the Trash to avoid duplicate Spotlight
+  entries. Preserve user data, source code, and necessary compressed backups.
+
 ## Commands
 
 - **Build:** `zig build`

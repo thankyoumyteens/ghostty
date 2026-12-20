@@ -2,8 +2,8 @@
   "color-space-for-untagged-svg-colors" : "display-p3",
   "fill" : {
     "linear-gradient" : [
-      "display-p3:0.87945,0.87945,0.87945,1.00000",
-      "display-p3:0.40000,0.40000,0.40392,1.00000"
+      "display-p3:0.25,0.92,0.84,1.00000",
+      "display-p3:0.02,0.34,0.53,1.00000"
     ]
   },
   "groups" : [

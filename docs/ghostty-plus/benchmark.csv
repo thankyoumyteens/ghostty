@@ -1,0 +1,7 @@
+bundle,startup_ms,idle_cpu_percent,rss_mib,dsr_median_ms,dsr_p95_ms
+Ghostty.app,245.5697,0.4000,116.0156,0.0412,0.0955
+Ghostty Plus.app,2388.1819,0.4000,127.9375,0.0553,0.0993
+Ghostty.app,232.3840,0.4000,119.3281,0.0288,0.0405
+Ghostty Plus.app,240.4082,0.3000,128.2969,0.0537,0.1205
+Ghostty.app,237.4818,0.5000,118.6406,0.0463,0.0740
+Ghostty Plus.app,216.0547,0.4000,127.7812,0.0430,0.0600

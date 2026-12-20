@@ -169,6 +169,7 @@ class TerminalWindow: NSWindow {
         stackView.addArrangedSubview(tabColorIndicator)
         stackView.addArrangedSubview(keyEquivalentLabel)
         stackView.addArrangedSubview(resetZoomTabButton)
+        stackView.addArrangedSubview(singleTabCloseButton)
         tab.accessoryView = stackView
 
         // Get our saved level
@@ -201,6 +202,14 @@ class TerminalWindow: NSWindow {
     override func becomeKey() {
         super.becomeKey()
         resetZoomTabButton.contentTintColor = .controlAccentColor
+        // Wait for AppKit to finish attaching the window to its tab group.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isKeyWindow, tabbingMode != .disallowed,
+                  styleMask.contains(.titled), let group = tabGroup else { return }
+            tabCountObservation = group.observe(\.windows, options: [.initial, .new]) { [weak self] _, _ in
+                DispatchQueue.main.async { [weak self] in self?.syncSingleTab() }
+            }
+        }
     }
 
     override func resignKey() {
@@ -348,6 +357,35 @@ class TerminalWindow: NSWindow {
         label.postsFrameChangedNotifications = true
         return label
     }()
+
+    // AppKit removes its own close button when only one tab remains.
+    private var tabCountObservation: NSKeyValueObservation?
+    private lazy var singleTabCloseButton: NSButton = {
+        let title = sshText("Close Tab", "关闭标签页")
+        let image = NSImage(systemSymbolName: "xmark", accessibilityDescription: title)!
+        let button = NSButton(image: image, target: self, action: #selector(closeSingleTab))
+        button.isBordered = false
+        button.isHidden = true
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        return button
+    }()
+
+    private func syncSingleTab() {
+        guard let group = tabGroup else { return }
+        let single = group.windows.count == 1
+        singleTabCloseButton.isHidden = !single
+        if single && isKeyWindow && !group.isTabBarVisible {
+            toggleTabBar(nil)
+        }
+    }
+
+    @objc private func closeSingleTab() {
+        terminalController?.closeTab(singleTabCloseButton)
+    }
 
     // MARK: Surface Zoom
 
