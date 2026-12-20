@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct SSHSidebar: View {
     var quick = false
+    var openLocal: (() -> Void)?
+    private var launcher: Bool { openLocal != nil }
     let connect: (SSHProfile, SSHOpen) -> Void
     @ObservedObject private var store = SSHStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -32,7 +34,7 @@ struct SSHSidebar: View {
         let results = matches
         VStack(spacing: 0) {
             HStack {
-                SSHSearch(query: $query, quick: quick, action: keyboard)
+                SSHSearch(query: $query, quick: quick || launcher, action: keyboard)
                 if quick { Button(sshText("Cancel", "取消")) { dismiss() }.keyboardShortcut(.cancelAction) }
             }.padding(10)
             if !store.message.isEmpty {
@@ -106,11 +108,17 @@ struct SSHSidebar: View {
                     if busy { ProgressView().controlSize(.small) }
                     Spacer()
                     Text("\(library.profiles.count)").foregroundStyle(.secondary).monospacedDigit()
-                    Button {
-                        SSHIntegration.shared.toggle()
-                    } label: {
-                        Image(systemName: "sidebar.left")
-                    }.buttonStyle(.plain)
+                    if let openLocal {
+                        Button(action: openLocal) {
+                            Label(sshText("Local Terminal", "本地终端"), systemImage: "terminal")
+                        }
+                    } else {
+                        Button {
+                            SSHIntegration.shared.toggle()
+                        } label: {
+                            Image(systemName: "sidebar.left")
+                        }.buttonStyle(.plain)
+                    }
                 }.padding(10).disabled(!store.ready || busy)
             }
         }
@@ -250,7 +258,9 @@ struct SSHSidebar: View {
         .onTapGesture(count: 2) { connect(p, .tab) }
         .onTapGesture { selected = p.id }
         .contextMenu {
-            ForEach(SSHOpen.allCases, id: \.self) { mode in Button(mode.label) { connect(p, mode) } }
+            ForEach(launcher ? [.window] : SSHOpen.allCases, id: \.self) { mode in
+                Button(mode.label) { connect(p, mode) }
+            }
             Divider()
             Button(sshText("Edit…", "编辑…")) { editor = p }
             Button(sshText("Duplicate…", "创建副本…")) {

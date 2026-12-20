@@ -12,10 +12,49 @@ enum SSHOpen: CaseIterable {
     }
 }
 
+private final class SSHLauncherWindow: NSWindow {
+    @IBAction func close(_ sender: Any) {
+        performClose(sender)
+    }
+}
+
 @MainActor final class SSHIntegration: NSObject {
     static let shared = SSHIntegration()
     static let quick = Notification.Name("com.walter.ghostty.quick")
     private var last: UUID?
+    private var launcher: NSWindow?
+
+    func showLauncher(_ app: Ghostty.App) {
+        if let launcher {
+            launcher.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = SSHLauncherWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 540),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false)
+        window.title = sshText("SSH Servers", "SSH 服务器")
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.tabbingMode = .disallowed
+        let picker = SSHSidebar(openLocal: {
+            _ = TerminalController.newWindow(app)
+        }) { [weak self] profile, _ in
+            self?.open(profile, .window, in: app)
+        }
+        window.contentView = NSHostingView(rootView: picker.frame(minWidth: 320, minHeight: 320))
+        window.center()
+        launcher = window
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    // The terminal presents asynchronously. Keep the picker until that window
+    // takes focus so closing it never triggers quit-after-last-window-closed.
+    func dismissLauncher() {
+        launcher?.close()
+        launcher = nil
+    }
+
     static func installMenu() {
         guard let main = NSApp.mainMenu else { return }
         let menu = NSMenu(title: "SSH")
@@ -44,15 +83,17 @@ enum SSHOpen: CaseIterable {
     }
     @objc func reconnect() {
         let data = SSHStore.shared.library
-        guard let p = data.profiles.first(where: { $0.id == (last ?? data.recent.first) }),
-            let controller = NSApp.keyWindow?.windowController as? TerminalController
-        else {
+        guard let p = data.profiles.first(where: { $0.id == (last ?? data.recent.first) }) else {
             NSSound.beep()
             return
         }
-        open(p, .tab, controller)
+        if let controller = NSApp.keyWindow?.windowController as? TerminalController {
+            open(p, .tab, in: controller.ghostty, from: controller)
+        } else if let app = (NSApp.delegate as? AppDelegate)?.ghostty {
+            open(p, .window, in: app)
+        }
     }
-    func open(_ p: SSHProfile, _ mode: SSHOpen, _ controller: TerminalController) {
+    func open(_ p: SSHProfile, _ mode: SSHOpen, in app: Ghostty.App, from controller: TerminalController? = nil) {
         guard let command = try? SSHCommandBuilder.sessionCommand(p) else {
             NSSound.beep()
             return
@@ -64,14 +105,14 @@ enum SSHOpen: CaseIterable {
         case .tab:
             guard
                 let tab = TerminalController.newTab(
-                    controller.ghostty, from: controller.window, withBaseConfig: config)
+                    app, from: controller?.window, withBaseConfig: config)
             else { return }
             tab.titleOverride = p.name
         case .window:
-            TerminalController.newWindow(controller.ghostty, withBaseConfig: config).titleOverride =
+            TerminalController.newWindow(app, withBaseConfig: config).titleOverride =
                 p.name
         case .right, .down:
-            guard let surface = controller.focusedSurface,
+            guard let controller, let surface = controller.focusedSurface,
                 let split = controller.newSplit(
                     at: surface, direction: mode == .right ? .right : .down, baseConfig: config)
             else { return }
@@ -96,7 +137,7 @@ struct SSHWorkspace<Content: View>: View {
         HStack(spacing: 0) {
             if visible {
                 SSHSidebar { [weak controller] p, mode in
-                    if let controller { SSHIntegration.shared.open(p, mode, controller) }
+                    if let controller { SSHIntegration.shared.open(p, mode, in: controller.ghostty, from: controller) }
                 }
                 .frame(width: min(460, max(180, width + offset)))
                 .background(.regularMaterial)
@@ -128,7 +169,7 @@ struct SSHWorkspace<Content: View>: View {
             onDismiss: {
                 if let (profile, mode) = pending, let controller {
                     pending = nil
-                    SSHIntegration.shared.open(profile, mode, controller)
+                    SSHIntegration.shared.open(profile, mode, in: controller.ghostty, from: controller)
                 } else {
                     controller?.window?.makeFirstResponder(controller?.focusedSurface)
                 }

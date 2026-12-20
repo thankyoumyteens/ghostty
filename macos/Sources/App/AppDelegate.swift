@@ -405,6 +405,13 @@ class AppDelegate: NSObject,
             //   - if we're opening a URL since `application(_:openFile:)` is called before this.
             //   - if we're restoring from persisted state
             if TerminalController.all.isEmpty && derivedConfig.initialWindow {
+                #if GHOSTTY_PLUS
+                if let config = ghostty.config.config, !ghostty_config_has_initial_command(config),
+                   !CommandLine.arguments.contains(where: { $0.hasPrefix("--command=") }) {
+                    SSHIntegration.shared.showLauncher(ghostty)
+                    return
+                }
+                #endif
                 undoManager.disableUndoRegistration()
                 _ = TerminalController.newWindow(ghostty)
                 undoManager.enableUndoRegistration()
@@ -499,8 +506,11 @@ class AppDelegate: NSObject,
             }
         }
 
-        // No visible windows, open a new one.
+        #if GHOSTTY_PLUS
+        SSHIntegration.shared.showLauncher(ghostty)
+        #else
         _ = TerminalController.newWindow(ghostty)
+        #endif
         return false
     }
 
@@ -712,7 +722,10 @@ class AppDelegate: NSObject,
         return event
     }
 
-    @objc private func windowDidBecomeKey(_ notification: Notification) {
+    @MainActor @objc private func windowDidBecomeKey(_ notification: Notification) {
+        if (notification.object as? NSWindow)?.windowController is TerminalController {
+            SSHIntegration.shared.dismissLauncher()
+        }
         syncFloatOnTopMenu(notification.object as? NSWindow)
     }
 

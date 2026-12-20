@@ -90,6 +90,10 @@ export fn ghostty_config_finalize(self: *Config) void {
     };
 }
 
+export fn ghostty_config_has_initial_command(self: *const Config) bool {
+    return self.@"initial-command" != null;
+}
+
 export fn ghostty_config_get(
     self: *Config,
     ptr: *anyopaque,
