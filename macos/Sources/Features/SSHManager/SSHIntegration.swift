@@ -53,14 +53,13 @@ enum SSHOpen: CaseIterable {
         open(p, .tab, controller)
     }
     func open(_ p: SSHProfile, _ mode: SSHOpen, _ controller: TerminalController) {
-        guard let command = try? SSHCommandBuilder.command(p) else {
+        guard let command = try? SSHCommandBuilder.sessionCommand(p) else {
             NSSound.beep()
             return
         }
         var config = Ghostty.SurfaceConfiguration()
-        // Ghostty adds exec -l when launching a macOS shell command.
         config.command = command
-        config.waitAfterCommand = true
+        config.waitAfterCommand = false
         switch mode {
         case .tab:
             guard

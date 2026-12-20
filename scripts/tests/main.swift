@@ -141,7 +141,14 @@ func test() throws {
     }
     print("PASS")
 }
-do { try test() } catch {
+do {
+    if CommandLine.arguments.contains("--session-command") {
+        print(try SSHCommandBuilder.sessionCommand(
+            SSHProfile(name: "Local", host: "127.0.0.1", port: 1, key: "/tmp/a'b")))
+    } else {
+        try test()
+    }
+} catch {
     print("Test failed", type(of: error))
     exit(1)
 }

@@ -85,7 +85,31 @@ enum SSHCommandBuilder {
     }
 
     static func command(_ p: SSHProfile) throws -> String {
-        try arguments(p).map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(
+        quote(try arguments(p))
+    }
+
+    static func sessionCommand(_ p: SSHProfile) throws -> String {
+        let prompt = sshText(
+            "SSH disconnected. Press any key to reconnect, Cmd+W to close.",
+            "SSH 连接已断开。按任意键重新连接，按 ⌘W 关闭。")
+        // Keep the terminal child alive between attempts. Pass the SSH argv
+        // separately so neither the profile nor the prompt becomes shell code.
+        let script = #"""
+            prompt_text=$1
+            shift
+            while true; do
+                "$@"
+                printf '\n%s\n' "$prompt_text"
+                read -rsk1 || exit 0
+                # Consume the rest of a function key or pasted input locally.
+                while read -rsk1 -t0; do :; done
+            done
+            """#
+        return quote(["/bin/zsh", "-f", "-c", script, "ghostty-ssh", prompt] + (try arguments(p)))
+    }
+
+    private static func quote(_ args: [String]) -> String {
+        args.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(
             separator: " ")
     }
 }
