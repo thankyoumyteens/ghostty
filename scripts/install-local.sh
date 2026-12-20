@@ -36,13 +36,19 @@ mv "$stage/$name" "$dst"
 scripts/verify-local.sh "$dst"
 trap - ERR INT TERM
 # Keep only the verified installation and the compressed rollback copy.
-if [[ -d "$stage/previous" ]]; then /usr/bin/trash "$stage/previous"; fi
+retire_bundle() {
+    # Launch Services can rediscover an extensionless bundle by its Contents.
+    # Keep the files recoverable without leaving a launchable app in Trash.
+    mv "$1/Contents" "$1/Contents.retired"
+    /usr/bin/trash "$1"
+}
+if [[ -d "$stage/previous" ]]; then retire_bundle "$stage/previous"; fi
 if cmp -s "$src/Contents/MacOS/ghostty" "$dst/Contents/MacOS/ghostty"; then
     # Launch Services can follow a registered .app into the Trash, even
     # when Finder renames it. Retire the build without a bundle extension.
     "$lsregister" -u "$PWD/$src" || echo "Could not unregister build copy" >&2
     mv "$src" "$stage/Ghostty Plus build"
-    /usr/bin/trash "$stage/Ghostty Plus build"
+    retire_bundle "$stage/Ghostty Plus build"
 fi
 rmdir "$stage"
 "$lsregister" -f "$dst"
