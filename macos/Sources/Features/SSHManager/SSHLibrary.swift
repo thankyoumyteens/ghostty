@@ -92,20 +92,39 @@ enum SSHCommandBuilder {
         let prompt = sshText(
             "SSH disconnected. Press any key to reconnect, Cmd+W to close.",
             "SSH 连接已断开。按任意键重新连接，按 ⌘W 关闭。")
+        // Probe inside the allocated PTY so password and MFA connections only
+        // authenticate once. Start the user's login shell with the chosen TERM.
+        let remote = quote(["sh", "-c", #"""
+            if infocmp xterm-ghostty >/dev/null 2>&1; then
+                export TERM=xterm-ghostty
+            else
+                export TERM=xterm-256color
+            fi
+            exec "${SHELL:-/bin/sh}" -l
+            """#])
         // Keep the terminal child alive between attempts. Pass the SSH argv
         // separately so neither the profile nor the prompt becomes shell code.
         let script = #"""
             prompt_text=$1
-            shift
+            remote=$2
+            client=$3
+            shift 3
             while true; do
-                "$@"
+                # Respect custom terminals, configured commands and non-PTY sessions.
+                if [[ $TERM == xterm-ghostty ]] &&
+                    settings=$("$client" -G "$@" 2>/dev/null) &&
+                    ! print -r -- "$settings" | /usr/bin/grep -Eq '^(remotecommand |requesttty (no|false)$|sessiontype (none|subsystem)$|stdinnull yes$)'; then
+                    TERM=xterm-256color "$client" -t "$@" "$remote"
+                else
+                    "$client" "$@"
+                fi
                 printf '\n%s\n' "$prompt_text"
                 read -rsk1 || exit 0
                 # Consume the rest of a function key or pasted input locally.
                 while read -rsk1 -t0; do :; done
             done
             """#
-        return quote(["/bin/zsh", "-f", "-c", script, "ghostty-ssh", prompt] + (try arguments(p)))
+        return quote(["/bin/zsh", "-f", "-c", script, "ghostty-ssh", prompt, remote] + (try arguments(p)))
     }
 
     private static func quote(_ args: [String]) -> String {
