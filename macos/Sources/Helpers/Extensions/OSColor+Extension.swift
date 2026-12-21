@@ -1,8 +1,6 @@
 import Foundation
 import AppKit
-#if !DOCK_TILE_PLUGIN
 import GhosttyKit
-#endif
 
 extension NSColor {
     var isLightColor: Bool {
@@ -73,7 +71,6 @@ extension NSColor {
 }
 
 // MARK: Ghostty Types
-#if !DOCK_TILE_PLUGIN
 extension NSColor {
     /// Create a color from a Ghostty color.
     convenience init(ghostty: ghostty_config_color_s) {
@@ -83,4 +80,3 @@ extension NSColor {
         self.init(red: red, green: green, blue: blue, alpha: 1)
     }
 }
-#endif

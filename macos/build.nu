@@ -5,7 +5,7 @@
 
 def main [
     --native  # Only build for this Mac
-    --scheme: string = "Ghostty"       # Xcode scheme (Ghostty, DockTilePlugin)
+    --scheme: string = "Ghostty"       # Xcode scheme
     --configuration: string = "Debug"  # Build configuration (Debug, Release, ReleaseLocal)
     --action: string = "build"         # xcodebuild action (build, test, clean, etc.)
 ] {

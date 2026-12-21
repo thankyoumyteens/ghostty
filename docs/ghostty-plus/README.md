@@ -33,7 +33,7 @@ open '/Applications/Ghostty Plus.app'
 - 配置位于 `~/Library/Application Support/com.walter.ghostty/config.ghostty`。macOS 的 XDG 子目录使用 `ghostty-plus`。保留 `auto-update = off`。偏好与窗口恢复由独立应用标识管理。
 - 同目录下 `SSH/profiles.json` 为版本 1 的 Codable 数据，含服务器、分组、收藏和最近记录。串行后台写入，文件权限 0600。写入前备份上一个有效版本至 `profiles.json.bak`。损坏时尝试读取备份，下次保存前保留损坏文件。未知版本拒绝写入。恢复时先退出应用并保留整个 SSH 目录副本。
 - `macos/Sources/Features/SSHManager` 下的 SSHLibrary 管理模型、分组、搜索和命令参数，SSHStore 负责持久化，SSHSidebar、SSHEditor 与 SSHImportView 提供 UI，SSHImport 解析配置，SSHIntegration 负责菜单和原有 TerminalController 接入。Ghostty 的嵌入接口只接收 shell 字符串，参数校验后逐项单引号转义。macOS 核心已添加 exec，不能重复添加。
-- `src/build_config.zig` 和 `src/config/file_load.zig` 仅隔离 macOS 路径。Xcode 工程与 Info.plist 设置产品、服务、UTI 和本地构建标志。无新增 URL Scheme。DockTilePlugin、Notification+AppIcon、IntentPermission、NSPasteboard+Extension 和 SurfaceView+Transferable 分离跨应用标识。图标沿用上游图层，调整背景配色。
+- `src/build_config.zig` 和 `src/config/file_load.zig` 仅隔离 macOS 路径。Xcode 工程与 Info.plist 设置产品、服务、UTI 和本地构建标志。无新增 URL Scheme。IntentPermission、NSPasteboard+Extension 和 SurfaceView+Transferable 分离跨应用标识。图标沿用上游图层，调整背景配色。应用保留图标设置，不再打包 Dock 图标扩展。安装前会检查扩展文件和注册项。
 - AppDelegate 注册菜单并在退出时等待写入完成。GHOSTTY_PLUS 构建不启动 Sparkle，隐藏手动更新菜单，忽略检查更新动作并移除官方公钥。上游更新 UI 仍引用 Sparkle 类型，所以框架仍打包。MainMenu.xib 调整产品名，TerminalController 只在原有内容外加入 SSHWorkspace。build.nu 新增可选原生架构参数。
 
 ## 同步

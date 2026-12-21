@@ -16,7 +16,6 @@ enum AppIcon: Equatable, Codable, Sendable {
     case custom(_ iconFile: Data)
     case customStyle(_ icon: ColorizedGhosttyIcon)
 
-#if !DOCK_TILE_PLUGIN
     init?(config: Ghostty.Config) {
         switch config.macosIcon {
         case .official:
@@ -55,7 +54,6 @@ enum AppIcon: Equatable, Codable, Sendable {
             self = .customStyle(ColorizedGhosttyIcon(screenColors: screenColors, ghostColor: ghostColor, frame: config.macosIconFrame))
         }
     }
-#endif
 
     func image(in bundle: Bundle) -> NSImage? {
         switch self {
@@ -85,20 +83,9 @@ enum AppIcon: Equatable, Codable, Sendable {
     }
 }
 
-#if !DOCK_TILE_PLUGIN
 /// Making sure that `NSWorkspace.shared.setIcon` executes on only one thread at a time
 actor AppIconUpdater {
     func update(icon: AppIcon?) {
-        UserDefaults.ghostty.appIcon = icon
-        // Notify DockTilePlugin to update dock icon
-        DistributedNotificationCenter.default()
-            .postNotificationName(
-                .ghosttyIconDidChange,
-                object: nil,
-                userInfo: nil,
-                deliverImmediately: true,
-            )
-
         NSWorkspace.shared.setIcon(
             icon?.image(in: .main),
             forFile: Bundle.main.bundlePath,
@@ -106,4 +93,3 @@ actor AppIconUpdater {
         NSWorkspace.shared.noteFileSystemChanged(Bundle.main.bundlePath)
     }
 }
-#endif
