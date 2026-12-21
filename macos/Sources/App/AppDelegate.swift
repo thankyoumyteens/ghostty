@@ -408,7 +408,7 @@ class AppDelegate: NSObject,
                 #if GHOSTTY_PLUS
                 if let config = ghostty.config.config, !ghostty_config_has_initial_command(config),
                    !CommandLine.arguments.contains(where: { $0.hasPrefix("--command=") }) {
-                    SSHIntegration.shared.showLauncher(ghostty)
+                    TerminalController.showStartWindow(ghostty)
                     return
                 }
                 #endif
@@ -507,7 +507,7 @@ class AppDelegate: NSObject,
         }
 
         #if GHOSTTY_PLUS
-        SSHIntegration.shared.showLauncher(ghostty)
+        TerminalController.showStartWindow(ghostty)
         #else
         _ = TerminalController.newWindow(ghostty)
         #endif
@@ -723,9 +723,6 @@ class AppDelegate: NSObject,
     }
 
     @MainActor @objc private func windowDidBecomeKey(_ notification: Notification) {
-        if (notification.object as? NSWindow)?.windowController is TerminalController {
-            SSHIntegration.shared.dismissLauncher()
-        }
         syncFloatOnTopMenu(notification.object as? NSWindow)
     }
 

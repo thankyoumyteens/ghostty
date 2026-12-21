@@ -33,10 +33,14 @@ func checkStartup() throws -> Bool {
     for _ in 0..<60 {
         Thread.sleep(forTimeInterval: 0.2)
         let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
-        if windows?.contains(where: {
+        if let window = windows?.first(where: {
             $0[kCGWindowOwnerPID as String] as? Int32 == process.processIdentifier
                 && $0[kCGWindowLayer as String] as? Int == 0
-        }) == true {
+        }), let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
+           let width = bounds["Width"], let height = bounds["Height"] {
+            print("Startup window", width, "×", height)
+            // The former standalone server picker was only 420 points wide.
+            guard width > 500 || (NSScreen.main?.visibleFrame.width ?? 0) <= 500 else { continue }
             Thread.sleep(forTimeInterval: 1)
             return process.isRunning && !FileManager.default.fileExists(atPath: marker.path)
         }
@@ -44,8 +48,8 @@ func checkStartup() throws -> Bool {
     return false
 }
 
-let showedPicker = try checkStartup()
-precondition(showedPicker, "Expected a visible window without a local command")
+let showedWorkspace = try checkStartup()
+precondition(showedWorkspace, "Expected a visible window without a local command")
 print("Startup without a local terminal PASS")
 let marker = directory.appendingPathComponent("explicit")
 let command = try launch(["--wait-after-command=false", "-e", "/bin/sh", "-c",

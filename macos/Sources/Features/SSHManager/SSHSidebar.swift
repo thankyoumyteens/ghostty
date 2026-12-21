@@ -3,8 +3,7 @@ import UniformTypeIdentifiers
 
 struct SSHSidebar: View {
     var quick = false
-    var openLocal: (() -> Void)?
-    private var launcher: Bool { openLocal != nil }
+    var starting = false
     let connect: (SSHProfile, SSHOpen) -> Void
     @ObservedObject private var store = SSHStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -34,7 +33,7 @@ struct SSHSidebar: View {
         let results = matches
         VStack(spacing: 0) {
             HStack {
-                SSHSearch(query: $query, quick: quick || launcher, action: keyboard)
+                SSHSearch(query: $query, quick: quick || starting, action: keyboard)
                 if quick { Button(sshText("Cancel", "取消")) { dismiss() }.keyboardShortcut(.cancelAction) }
             }.padding(10)
             if !store.message.isEmpty {
@@ -108,11 +107,7 @@ struct SSHSidebar: View {
                     if busy { ProgressView().controlSize(.small) }
                     Spacer()
                     Text("\(library.profiles.count)").foregroundStyle(.secondary).monospacedDigit()
-                    if let openLocal {
-                        Button(action: openLocal) {
-                            Label(sshText("Local Terminal", "本地终端"), systemImage: "terminal")
-                        }
-                    } else {
+                    if !starting {
                         Button {
                             SSHIntegration.shared.toggle()
                         } label: {
@@ -258,7 +253,7 @@ struct SSHSidebar: View {
         .onTapGesture(count: 2) { connect(p, .tab) }
         .onTapGesture { selected = p.id }
         .contextMenu {
-            ForEach(launcher ? [.window] : SSHOpen.allCases, id: \.self) { mode in
+            ForEach(starting ? [.tab, .window] : SSHOpen.allCases, id: \.self) { mode in
                 Button(mode.label) { connect(p, mode) }
             }
             Divider()

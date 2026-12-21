@@ -166,6 +166,25 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         DispatchQueue.main.async(execute: workItem)
     }
 
+    // An empty tree lets the normal terminal window restore its frame and
+    // display the SSH workspace without starting a local shell.
+    static func showStartWindow(_ app: Ghostty.App) {
+        let controller = TerminalController(app, withSurfaceTree: .init())
+        controller.restorable = false
+        controller.showWindowSafely(self)
+    }
+
+    func startSession(_ config: Ghostty.SurfaceConfiguration? = nil, title: String? = nil) {
+        guard surfaceTree.isEmpty, let app = ghostty.app else { return }
+        let surface = Ghostty.SurfaceView(app, baseConfig: config)
+        restorable = (config?.command ?? "").isEmpty
+        syncRestoration(ghostty.config)
+        surfaceTree = .init(view: surface)
+        focusedSurface = surface
+        titleOverride = title
+        Ghostty.moveFocus(to: surface)
+    }
+
     // MARK: Base Controller Overrides
 
     override func surfaceTreeDidChange(from: SplitTree<Ghostty.SurfaceView>, to: SplitTree<Ghostty.SurfaceView>) {
@@ -181,7 +200,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         // If our surface tree is now nil then we close our window.
-        if to.isEmpty {
+        if to.isEmpty && !from.isEmpty {
             self.window?.close()
         }
     }
@@ -1156,6 +1175,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         container.initialContentSize = focusedSurface?.initialSize
 
         window.contentView = container
+        if surfaceTree.isEmpty {
+            window.title = "Ghostty Plus"
+            window.setContentSize(NSSize(width: 1080, height: 700))
+            window.constrainToScreen()
+        }
 
         // If we have a default size, we want to apply it.
         if let defaultSize {
@@ -1236,6 +1260,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
     // Shows the "+" button in the tab bar, responds to that click.
     override func newWindowForTab(_ sender: Any?) {
+        if surfaceTree.isEmpty { startSession(); return }
         // Trigger the ghostty core event logic for a new tab.
         guard let surface = self.focusedSurface?.surface else { return }
         ghostty.newTab(surface: surface)
@@ -1343,12 +1368,22 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
     // MARK: First Responder
 
+    @IBAction override func close(_ sender: Any) {
+        if surfaceTree.isEmpty {
+            closeTab(sender)
+        } else {
+            super.close(sender)
+        }
+    }
+
     @IBAction func newWindow(_ sender: Any?) {
+        if surfaceTree.isEmpty { startSession(); return }
         guard let surface = focusedSurface?.surface else { return }
         ghostty.newWindow(surface: surface)
     }
 
     @IBAction func newTab(_ sender: Any?) {
+        if surfaceTree.isEmpty { startSession(); return }
         guard let surface = focusedSurface?.surface else { return }
         ghostty.newTab(surface: surface)
     }

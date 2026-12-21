@@ -12,48 +12,10 @@ enum SSHOpen: CaseIterable {
     }
 }
 
-private final class SSHLauncherWindow: NSWindow {
-    @IBAction func close(_ sender: Any) {
-        performClose(sender)
-    }
-}
-
 @MainActor final class SSHIntegration: NSObject {
     static let shared = SSHIntegration()
     static let quick = Notification.Name("com.walter.ghostty.quick")
     private var last: UUID?
-    private var launcher: NSWindow?
-
-    func showLauncher(_ app: Ghostty.App) {
-        if let launcher {
-            launcher.makeKeyAndOrderFront(nil)
-            return
-        }
-        let window = SSHLauncherWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 540),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false)
-        window.title = sshText("SSH Servers", "SSH 服务器")
-        window.isReleasedWhenClosed = false
-        window.isRestorable = false
-        window.tabbingMode = .disallowed
-        let picker = SSHSidebar(openLocal: {
-            _ = TerminalController.newWindow(app)
-        }) { [weak self] profile, _ in
-            self?.open(profile, .window, in: app)
-        }
-        window.contentView = NSHostingView(rootView: picker.frame(minWidth: 320, minHeight: 320))
-        window.center()
-        launcher = window
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    // The terminal presents asynchronously. Keep the picker until that window
-    // takes focus so closing it never triggers quit-after-last-window-closed.
-    func dismissLauncher() {
-        launcher?.close()
-        launcher = nil
-    }
 
     static func installMenu() {
         guard let main = NSApp.mainMenu else { return }
@@ -103,6 +65,10 @@ private final class SSHLauncherWindow: NSWindow {
         config.waitAfterCommand = false
         switch mode {
         case .tab:
+            if let controller, controller.surfaceTree.isEmpty {
+                controller.startSession(config, title: p.name)
+                break
+            }
             guard
                 let tab = TerminalController.newTab(
                     app, from: controller?.window, withBaseConfig: config)
@@ -126,7 +92,7 @@ private final class SSHLauncherWindow: NSWindow {
 }
 
 struct SSHWorkspace<Content: View>: View {
-    weak var controller: TerminalController?
+    @ObservedObject var controller: TerminalController
     @ViewBuilder let content: () -> Content
     @AppStorage("sshVisible") private var visible = true
     @AppStorage("sshWidth") private var width = 240.0
@@ -135,8 +101,8 @@ struct SSHWorkspace<Content: View>: View {
     @State private var pending: (SSHProfile, SSHOpen)?
     var body: some View {
         HStack(spacing: 0) {
-            if visible {
-                SSHSidebar { [weak controller] p, mode in
+            if visible || controller.surfaceTree.isEmpty {
+                SSHSidebar(starting: controller.surfaceTree.isEmpty) { [weak controller] p, mode in
                     if let controller { SSHIntegration.shared.open(p, mode, in: controller.ghostty, from: controller) }
                 }
                 .frame(width: min(460, max(180, width + offset)))
@@ -150,28 +116,47 @@ struct SSHWorkspace<Content: View>: View {
                             }.onEnded { width = min(460, max(180, width + $0.translation.width)) })
                 }
             }
-            content()
+            if controller.surfaceTree.isEmpty {
+                VStack(spacing: 14) {
+                    Image(systemName: "terminal")
+                        .font(.system(size: 42, weight: .light))
+                        .foregroundStyle(.secondary)
+                    Text(sshText("Connect to a server", "连接服务器")).font(.title2.weight(.medium))
+                    Text(sshText("Double-click a server in the sidebar or press ⌥⌘K.",
+                                 "双击左侧服务器，或按 ⌥⌘K 快速连接。"))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button(sshText("Local Terminal", "本地终端")) { controller.startSession() }
+                        .controlSize(.large)
+                        .padding(.top, 6)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .windowBackgroundColor))
+            } else {
+                content()
+            }
         }
         .onAppear {
             // The sidebar precedes the terminal in the AppKit key view loop.
-            if let surface = controller?.focusedSurface { Ghostty.moveFocus(to: surface) }
+            if let surface = controller.focusedSurface { Ghostty.moveFocus(to: surface) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { event in
-            guard let window = event.object as? NSWindow, window === controller?.window,
-                let surface = controller?.focusedSurface else { return }
+            guard let window = event.object as? NSWindow, window === controller.window,
+                let surface = controller.focusedSurface else { return }
             Ghostty.moveFocus(to: surface)
         }
         .onReceive(NotificationCenter.default.publisher(for: SSHIntegration.quick)) { event in
-            if let window = event.object as? NSWindow, window === controller?.window { quick = true }
+            if let window = event.object as? NSWindow, window === controller.window { quick = true }
         }
         .sheet(
             isPresented: $quick,
             onDismiss: {
-                if let (profile, mode) = pending, let controller {
+                if let (profile, mode) = pending {
                     pending = nil
                     SSHIntegration.shared.open(profile, mode, in: controller.ghostty, from: controller)
                 } else {
-                    controller?.window?.makeFirstResponder(controller?.focusedSurface)
+                    controller.window?.makeFirstResponder(controller.focusedSurface)
                 }
             }, content: {
                 SSHSidebar(quick: true) { profile, mode in
