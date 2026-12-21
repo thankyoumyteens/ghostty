@@ -19,6 +19,15 @@ A file for [guiding coding agents](https://agents.md/).
   copy in `/Applications/Ghostty Plus.app`. Move duplicate builds, test copies,
   and unpacked backups you created to the Trash to avoid duplicate Spotlight
   entries. Preserve user data, source code, and necessary compressed backups.
+- Prevent duplicate Ghostty Plus entries on every build, test, and update.
+  Unregister temporary app bundles and disable their bundle structure before
+  moving them to the Trash. Never leave a launchable staging or backup copy.
+- After cleanup, search Spotlight for `ghos` and verify that exactly one
+  Ghostty Plus app result appears and opens from `/Applications/Ghostty Plus.app`.
+  A single result from `mdfind` or Launch Services alone is insufficient.
+  If duplicates persist, investigate both paths and preserve the installed
+  app. If the UI cannot be verified, explicitly report that limitation.
+  Do not claim the duplicate issue is fixed until the UI check passes.
 
 ## Commands
 
