@@ -60,14 +60,19 @@ if pid == 0:
     os.execl("/bin/bash", "bash", "--noprofile", "--norc", "-c", "exec -l " + command)
 
 
-def wait_for_prompt():
+def wait_for_prompt(retry=False):
     output = b""
     deadline = time.monotonic() + 5
     while b"Cmd+W" not in output and "⌘W".encode() not in output:
         if not select.select([terminal], [], [], max(0, deadline - time.monotonic()))[0]:
             raise TimeoutError(output)
         output += os.read(terminal, 8192)
-    assert b"127.0.0.1" in output, output
+    lines = output.strip().splitlines()
+    progress = ("Reconnecting to 127.0.0.1…".encode(), "正在重新连接 127.0.0.1…".encode())
+    assert sum(line in progress for line in lines) == int(retry), output
+    if retry:
+        assert lines.pop(0) in progress, output
+    assert any(b"127.0.0.1" in line for line in lines), output
     assert output.count(b"Cmd+W") + output.count("⌘W".encode()) == 1
 
 
@@ -76,7 +81,7 @@ try:
     for key in (b"\r", b"x", b" ", b"\x1b[A", "中".encode()):
         time.sleep(0.1)
         os.write(terminal, key)
-        wait_for_prompt()
+        wait_for_prompt(retry=True)
     time.sleep(0.1)
     os.write(terminal, b"\x03")
     for _ in range(50):

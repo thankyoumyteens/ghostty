@@ -92,6 +92,8 @@ enum SSHCommandBuilder {
         let prompt = sshText(
             "SSH disconnected. Press any key to reconnect, Cmd+W to close.",
             "SSH 连接已断开。按任意键重新连接，按 ⌘W 关闭。")
+        let reconnecting = sshText(
+            "Reconnecting to \(p.destination)…", "正在重新连接 \(p.destination)…")
         // Probe inside the allocated PTY so password and MFA connections only
         // authenticate once. Start the user's login shell with the chosen TERM.
         let remote = quote(["sh", "-c", #"""
@@ -107,8 +109,9 @@ enum SSHCommandBuilder {
         let script = #"""
             prompt_text=$1
             remote=$2
-            client=$3
-            shift 3
+            reconnect_text=$3
+            client=$4
+            shift 4
             while true; do
                 # Respect custom terminals, configured commands and non-PTY sessions.
                 if [[ $TERM == xterm-ghostty ]] &&
@@ -120,11 +123,13 @@ enum SSHCommandBuilder {
                 fi
                 printf '\n%s\n' "$prompt_text"
                 read -rsk1 || exit 0
+                printf '%s\n' "$reconnect_text"
                 # Consume the rest of a function key or pasted input locally.
                 while read -rsk1 -t0; do :; done
             done
             """#
-        return quote(["/bin/zsh", "-f", "-c", script, "ghostty-ssh", prompt, remote] + (try arguments(p)))
+        let launcher = ["/bin/zsh", "-f", "-c", script, "ghostty-ssh", prompt, remote, reconnecting]
+        return quote(launcher + (try arguments(p)))
     }
 
     private static func quote(_ args: [String]) -> String {
